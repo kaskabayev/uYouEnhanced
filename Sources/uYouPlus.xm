@@ -1399,6 +1399,10 @@ static BOOL YouSliderIsEnabled(void) {
 - (BOOL)shouldEnablePlayerBarOnlyOnPause { return NO; }
 %end
 
+@interface YTIItemSectionSupportedRenderers (UYTFeed)
+- (BOOL)hasElementRenderer; // GPB-generated, not in YouTubeHeader
+@end
+
 static const void *kShortsKeepKey = &kShortsKeepKey;
 
 static BOOL shouldHideShorts(void) {
@@ -1421,17 +1425,16 @@ static BOOL sectionIsShorts(id section, BOOL trimEntries) {
         NSArray *items = ((YTIShelfRenderer *)section).content.horizontalListRenderer.itemsArray;
         hasContent = items.count > 0;
         for (YTIHorizontalListSupportedRenderers *item in items) {
-            NSString *d = [item.elementRenderer description];
-            if ([d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"]) {
+            if (UYTFeedFlagsFor(item.elementRenderer) & UYTFeedShorts) {
                 shorts = YES;
                 break;
             }
         }
     } else if ([section isKindOfClass:itemSectionClass]) {
         NSMutableArray *contents = ((YTIItemSectionRenderer *)section).contentsArray;
-        NSIndexSet *hit = [contents indexesOfObjectsPassingTest:^BOOL(id e, NSUInteger i, BOOL *stop) {
-            NSString *d = [e description];
-            return [d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"];
+        NSIndexSet *hit = [contents indexesOfObjectsPassingTest:^BOOL(YTIItemSectionSupportedRenderers *e, NSUInteger i, BOOL *stop) {
+            id r = ([e respondsToSelector:@selector(hasElementRenderer)] && e.hasElementRenderer) ? e.elementRenderer : e;
+            return (UYTFeedFlagsFor(r) & UYTFeedShorts) != 0;
         }];
         if (hit.count && hit.count == contents.count) {
             shorts = YES;
@@ -1474,7 +1477,9 @@ static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
 
 - (void)addSectionsFromArray:(NSArray <YTIItemSectionRenderer *> *)array {
     if (array.count && shouldHideShorts()) {
+        CFTimeInterval t0 = CACurrentMediaTime();
         NSIndexSet *remove = shortsIndexes(array, YES);
+        UYTDebugInfo(@"FEED shorts filter n=%lu main=%d %.1fms", (unsigned long)array.count, NSThread.isMainThread, (CACurrentMediaTime() - t0) * 1e3);
         if (remove.count) {
             NSMutableArray *filtered = [array mutableCopy];
             [filtered removeObjectsAtIndexes:remove];
@@ -1486,9 +1491,18 @@ static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
 }
 %end
 
+// Read once and on settings change: this hook fires for every Texture view entering a window.
+static BOOL gASDisplayHideAny;
+static void UYTReloadASDisplayHideFlags(void) {
+    gASDisplayHideAny = IS_ENABLED(kHideBuySuperThanks) || IS_ENABLED(kHideShortsClipButton) || IS_ENABLED(kHideShortsDownloadButton)
+        || IS_ENABLED(kHideShortsRemixButton) || IS_ENABLED(kHideShortsStatsButton) || IS_ENABLED(kHideChannelHeaderLinks)
+        || IS_ENABLED(kHideCommentSection) || IS_ENABLED(kHidePreviewCommentSection);
+}
+
 %hook _ASDisplayView
 - (void)didMoveToWindow {
     %orig;
+    if (!gASDisplayHideAny || !self.window) return;
     if ((IS_ENABLED(kHideBuySuperThanks)) && ([self.accessibilityIdentifier isEqualToString:@"id.elements.components.suggested_action"])) {
         self.hidden = YES;
     }
@@ -1902,6 +1916,10 @@ static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
 
 #pragma mark - [4] Constructor
 %ctor {
+    UYTReloadASDisplayHideFlags();
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+        UYTReloadASDisplayHideFlags();
+    }];
 
     %init;
     %init(gAlwaysOn);

@@ -49,12 +49,18 @@ static NSString *accessGroupID() {
 - (NSDictionary *)infoDictionary {
     NSDictionary *dict = %orig;
     if (![self isEqual:NSBundle.mainBundle])
-        return %orig;
-    NSMutableDictionary *info = [dict mutableCopy];
-    if (info[@"CFBundleIdentifier"]) info[@"CFBundleIdentifier"] = YT_BUNDLE_ID;
-    if (info[@"CFBundleDisplayName"]) info[@"CFBundleDisplayName"] = YT_NAME;
-    if (info[@"CFBundleName"]) info[@"CFBundleName"] = YT_NAME;
-    return info;
+        return dict;
+    // Main Info.plist never changes at runtime: patch the copy once instead of on every call.
+    static NSDictionary *patched;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableDictionary *info = [dict mutableCopy];
+        if (info[@"CFBundleIdentifier"]) info[@"CFBundleIdentifier"] = YT_BUNDLE_ID;
+        if (info[@"CFBundleDisplayName"]) info[@"CFBundleDisplayName"] = YT_NAME;
+        if (info[@"CFBundleName"]) info[@"CFBundleName"] = YT_NAME;
+        patched = [info copy];
+    });
+    return patched;
 }
 - (id)objectForInfoDictionaryKey:(NSString *)key {
     if (![self isEqual:NSBundle.mainBundle])

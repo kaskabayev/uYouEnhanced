@@ -158,6 +158,8 @@ static void hideButtonsInActionBarIfNeeded(id collectionView) {
 %hook ASCollectionView
 - (id)nodeForItemAtIndexPath:(NSIndexPath *)indexPath {
     id node = %orig;
+    // Only the watch-page action bar matters; skip the per-cell main-queue block everywhere else (feeds).
+    if (![[(UIView *)self accessibilityIdentifier] isEqualToString:@"id.video.scrollable_action_bar"]) return node;
     id weakSelf = (id)self;
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
@@ -170,6 +172,7 @@ static void hideButtonsInActionBarIfNeeded(id collectionView) {
 }
 - (void)nodesDidRelayout:(NSArray *)nodes {
     %orig;
+    if (![[(UIView *)self accessibilityIdentifier] isEqualToString:@"id.video.scrollable_action_bar"]) return;
     id weakSelf = (id)self;
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {

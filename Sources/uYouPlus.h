@@ -163,6 +163,10 @@ static NSString *const kEnableDynamicIslandFix = @"enableDynamicIslandFix_enable
 static NSString *const kAdBlockWorkaroundLite = @"adBlockWorkaroundLite_enabled";
 static NSString *const kAdBlockWorkaround = @"adBlockWorkaround_enabled";
 static NSString *const kFeedAdEntryFilterOff = @"feedAdEntryFilterOff_enabled";
+
+// Cached per-renderer feed verdict (AdBlocking.xm). Serializes each renderer at most once.
+typedef NS_OPTIONS(NSUInteger, UYTFeedFlags) { UYTFeedAd = 1 << 0, UYTFeedShorts = 1 << 1 };
+UYTFeedFlags UYTFeedFlagsFor(id renderer);
 static NSString *const kFixPlaybackIssues = @"fixPlaybackIssues_enabled";
 static NSString *const kYTPremiumLogo = @"ytPremiumLogo_enabled";
 static NSString *const kDisableAnimatedYouTubeLogo = @"disableAnimatedYouTubeLogo_enabled";

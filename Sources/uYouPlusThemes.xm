@@ -19,6 +19,22 @@ static inline BOOL themePageStyleIsDark(id palette) {
 
 # pragma mark - Old dark theme (lighter grey)
 
+// Classes resolved once; this runs on every _ASDisplayView layout.
+static BOOL UYTInThemedSheet(UIView *view) {
+    static Class c1, c2, c3, c4;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        c1 = NSClassFromString(@"YTActionSheetDialogViewController");
+        c2 = NSClassFromString(@"YTPanelLoadingStrategyViewController");
+        c3 = NSClassFromString(@"YTTabHeaderElementsViewController");
+        c4 = NSClassFromString(@"YTEditSheetControllerElementsContentViewController");
+    });
+    for (UIResponder *r = [view nextResponder]; r; r = [r nextResponder]) {
+        if ((c1 && [r isKindOfClass:c1]) || (c2 && [r isKindOfClass:c2]) || (c3 && [r isKindOfClass:c3]) || (c4 && [r isKindOfClass:c4])) return YES;
+    }
+    return NO;
+}
+
 %group gOldDarkTheme
 %hook YTCommonColorPalette
 - (UIColor *)background1 {
@@ -228,22 +244,7 @@ UIColor* raisedColor = [UIColor colorWithRed:0.035 green:0.035 blue:0.035 alpha:
 - (void)layoutSubviews {
     %orig;
     if (IS_DARK_APPEARANCE_ENABLED) {
-    UIResponder *responder = [self nextResponder];
-    while (responder != nil) {
-        if ([responder isKindOfClass:NSClassFromString(@"YTActionSheetDialogViewController")]) {
-            self.backgroundColor = [UIColor blackColor];
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTPanelLoadingStrategyViewController")]) {
-            self.backgroundColor = [UIColor blackColor];
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTTabHeaderElementsViewController")]) {
-            self.backgroundColor = [UIColor blackColor];
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTEditSheetControllerElementsContentViewController")]) {
-            self.backgroundColor = [UIColor blackColor];
-        }
-        responder = [responder nextResponder];
-      }
+    if (UYTInThemedSheet(self)) self.backgroundColor = [UIColor blackColor];
    }
 }
 - (void)didMoveToWindow {
@@ -578,22 +579,7 @@ UIColor *customHexColor;
 - (void)layoutSubviews {
     %orig;
     if (IS_DARK_APPEARANCE_ENABLED) {
-    UIResponder *responder = [self nextResponder];
-    while (responder != nil) {
-        if ([responder isKindOfClass:NSClassFromString(@"YTActionSheetDialogViewController")]) {
-            self.backgroundColor = customHexColor;
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTPanelLoadingStrategyViewController")]) {
-            self.backgroundColor = customHexColor;
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTTabHeaderElementsViewController")]) {
-            self.backgroundColor = customHexColor;
-        }
-        if ([responder isKindOfClass:NSClassFromString(@"YTEditSheetControllerElementsContentViewController")]) {
-            self.backgroundColor = customHexColor;
-        }
-        responder = [responder nextResponder];
-      }
+    if (UYTInThemedSheet(self)) self.backgroundColor = customHexColor;
    }
 }
 - (void)didMoveToWindow {

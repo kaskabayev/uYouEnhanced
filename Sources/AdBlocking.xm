@@ -172,18 +172,24 @@ NSString *getAdString(NSString *description) {
         if ([description containsString:str]) return str;
     return nil;
 }
+UYTFeedFlags UYTFeedFlagsFor(id r) {
+    static const void *kFlagsKey = &kFlagsKey;
+    if (!r) return 0;
+    NSNumber *cached = objc_getAssociatedObject(r, kFlagsKey);
+    if (cached) return cached.unsignedIntegerValue;
+    UYTFeedFlags f = 0;
+    if ([r respondsToSelector:@selector(hasCompatibilityOptions)] && [(YTIElementRenderer *)r hasCompatibilityOptions] && [(YTIElementRenderer *)r compatibilityOptions].hasAdLoggingData)
+        f |= UYTFeedAd;
+    // -description text-serializes the whole protobuf: do it once per renderer, never per scroll pass.
+    NSString *d = [r description];
+    if (!(f & UYTFeedAd) && getAdString(d)) f |= UYTFeedAd;
+    if ([d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"]) f |= UYTFeedShorts;
+    if (f & UYTFeedAd) UYTDebugInfo(@"YTX ad renderer=%@", NSStringFromClass([r class]));
+    objc_setAssociatedObject(r, kFlagsKey, @(f), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return f;
+}
 static BOOL isAdRenderer(YTIElementRenderer *elementRenderer, int kind) {
-    if ([elementRenderer respondsToSelector:@selector(hasCompatibilityOptions)] && elementRenderer.hasCompatibilityOptions && elementRenderer.compatibilityOptions.hasAdLoggingData) {
-        UYTDebugInfo(@"YTX adLogging kind=%d renderer=%@", kind, NSStringFromClass([elementRenderer class]));
-        return YES;
-    }
-    NSString *description = [elementRenderer description];
-    NSString *adString = getAdString(description);
-    if (adString) {
-        UYTDebugInfo(@"YTX getAdString kind=%d match=%lu chars renderer=%@", kind, (unsigned long)adString.length, NSStringFromClass([elementRenderer class]));
-        return YES;
-    }
-    return NO;
+    return (UYTFeedFlagsFor(elementRenderer) & UYTFeedAd) != 0;
 }
 static const void *kAdCleanKey = &kAdCleanKey;
 
