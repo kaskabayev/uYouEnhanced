@@ -82,13 +82,16 @@ jobs:
           submodules: recursive
 
       - name: Guard fork feed filters
+        if: ${{ !github.event.inputs.commit_id }}
         run: |
           cd main
-          grep -q kAdCleanKey Sources/AdBlocking.xm
-          grep -q kShortsKeepKey Sources/uYouPlus.xm
-          grep -q "%group uYouAdEntryFilter" Sources/AdBlocking.xm
+          fail() { echo "::error::$1"; exit 1; }
+          grep -q kAdCleanKey Sources/AdBlocking.xm || fail "cached ad filter (kAdCleanKey) missing"
+          grep -q kShortsKeepKey Sources/uYouPlus.xm || fail "cached Shorts filter (kShortsKeepKey) missing"
+          grep -q "%group uYouAdEntryFilter" Sources/AdBlocking.xm || fail "uYouAdEntryFilter group missing"
+          [ "$(grep -c '^%hook YTArraySectionViewModel' Sources/AdBlocking.xm)" = 1 ] || fail "YTArraySectionViewModel hooked more than once"
           if grep -nE 'filtered(Shorts)?Array\(' Sources/*.xm; then
-            echo "::error::upstream uncached feed filter is back (sync dropped the fork fix)"; exit 1
+            fail "upstream uncached feed filter is back (sync dropped the fork fix)"
           fi
 
       - name: Install Dependencies
