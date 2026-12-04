@@ -1409,7 +1409,7 @@ static BOOL shouldHideShorts(void) {
     return IS_ENABLED(kHideShortsInFeeds) || [[NSUserDefaults standardUserDefaults] boolForKey:@"hideShortsCells"];
 }
 
-static BOOL sectionIsShorts(id section, BOOL trimEntries) {
+static BOOL sectionIsShorts(id section) {
     if (objc_getAssociatedObject(section, kShortsKeepKey)) return NO;
 
     static Class shelfClass, itemSectionClass;
@@ -1436,11 +1436,10 @@ static BOOL sectionIsShorts(id section, BOOL trimEntries) {
             id r = ([e respondsToSelector:@selector(hasElementRenderer)] && e.hasElementRenderer) ? e.elementRenderer : e;
             return (UYTFeedFlagsFor(r) & UYTFeedShorts) != 0;
         }];
+        // Never mutate a mixed section in place: YouTube keeps its own entry count for it, and the
+        // mismatch re-renders the watch page metadata twice. Only drop sections that are all Shorts.
         if (hit.count && hit.count == contents.count) {
             shorts = YES;
-        } else if (hit.count && trimEntries) {
-            // Mixed section: drop only the Shorts entries so sibling videos stay.
-            [contents removeObjectsAtIndexes:hit];
         }
         // Displayed mixed sections are left alone: mutating them mid-update can force a reload.
         hasContent = contents.count > 0;
@@ -1453,9 +1452,9 @@ static BOOL sectionIsShorts(id section, BOOL trimEntries) {
     return shorts;
 }
 
-static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
+static NSIndexSet *shortsIndexes(NSArray *array) {
     return [array indexesOfObjectsPassingTest:^BOOL(id s, NSUInteger i, BOOL *stop) {
-        return sectionIsShorts(s, trimEntries);
+        return sectionIsShorts(s);
     }];
 }
 
@@ -1464,7 +1463,7 @@ static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
     if (shouldHideShorts()) {
         NSArray *current = [self valueForKey:@"_sectionRenderers"];
         if (current && [current isKindOfClass:[NSArray class]]) {
-            NSIndexSet *remove = shortsIndexes(current, NO);
+            NSIndexSet *remove = shortsIndexes(current);
             if (remove.count) {
                 NSMutableArray *filtered = [current mutableCopy];
                 [filtered removeObjectsAtIndexes:remove];
@@ -1478,7 +1477,7 @@ static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
 - (void)addSectionsFromArray:(NSArray <YTIItemSectionRenderer *> *)array {
     if (array.count && shouldHideShorts()) {
         CFTimeInterval t0 = CACurrentMediaTime();
-        NSIndexSet *remove = shortsIndexes(array, YES);
+        NSIndexSet *remove = shortsIndexes(array);
         UYTDebugInfo(@"FEED shorts filter n=%lu main=%d %.1fms", (unsigned long)array.count, NSThread.isMainThread, (CACurrentMediaTime() - t0) * 1e3);
         if (remove.count) {
             NSMutableArray *filtered = [array mutableCopy];
