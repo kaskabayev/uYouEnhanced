@@ -272,6 +272,7 @@ static NSArray *filteredSectionEntries(NSArray *entries) {
 %hook _ASDisplayView
 - (void)didMoveToWindow {
     %orig;
+    if (!self.window) return;
     if (([self.accessibilityIdentifier isEqualToString:@"eml.expandable_metadata.vpp"]))
         [self removeFromSuperview];
 }
@@ -292,7 +293,9 @@ static NSArray *filteredSectionEntries(NSArray *entries) {
 
 - (void)addSectionsFromArray:(NSArray <YTIItemSectionRenderer *> *)array {
     if (array.count) {
+        CFTimeInterval t0 = CACurrentMediaTime();
         NSIndexSet *remove = adIndexes(array);
+        UYTDebugInfo(@"FEED ad filter n=%lu main=%d %.1fms", (unsigned long)array.count, NSThread.isMainThread, (CACurrentMediaTime() - t0) * 1e3);
         if (remove.count) {
             NSMutableArray *filtered = [array mutableCopy];
             [filtered removeObjectsAtIndexes:remove];

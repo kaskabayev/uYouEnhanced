@@ -51,14 +51,15 @@ static NSString *accessGroupID() {
     if (![self isEqual:NSBundle.mainBundle])
         return dict;
     // Main Info.plist never changes at runtime: patch the copy once instead of on every call.
-    static NSDictionary *patched;
+    // Kept mutable: the original returned an NSMutableDictionary and uYou may write to it.
+    static NSMutableDictionary *patched;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSMutableDictionary *info = [dict mutableCopy];
         if (info[@"CFBundleIdentifier"]) info[@"CFBundleIdentifier"] = YT_BUNDLE_ID;
         if (info[@"CFBundleDisplayName"]) info[@"CFBundleDisplayName"] = YT_NAME;
         if (info[@"CFBundleName"]) info[@"CFBundleName"] = YT_NAME;
-        patched = [info copy];
+        patched = info;
     });
     return patched;
 }
