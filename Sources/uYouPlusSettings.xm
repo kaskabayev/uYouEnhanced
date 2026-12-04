@@ -859,6 +859,7 @@ NSString *cacheDescription = [NSString stringWithFormat:@"%@", GetCacheSize()];
     SWITCH2(LOC(@"ENABLE_DYNAMIC_ISLAND_FIX"), LOC(@"ENABLE_DYNAMIC_ISLAND_FIX_DESC"), kEnableDynamicIslandFix);
     SWITCH2(LOC(@"ADBLOCK_WORKAROUND_LITE"), LOC(@"ADBLOCK_WORKAROUND_LITE_DESC"), kAdBlockWorkaroundLite);
     SWITCH2(LOC(@"ADBLOCK_WORKAROUND"), LOC(@"ADBLOCK_WORKAROUND_DESC"), kAdBlockWorkaround);
+    SWITCH2(@"Disable Feed Ad Entry Filter", @"Turns off the upstream YouTube-X hooks that drop ad entries while a feed updates. Try this if Home or Subscriptions blanks and jumps to the top.", kFeedAdEntryFilterOff);
     SWITCH2(LOC(@"FIX_PLAYBACK_ISSUES"), LOC(@"FIX_PLAYBACK_ISSUES_DESC"), kFixPlaybackIssues);
     SWITCH3(
         LOC(@"FAKE_PREMIUM"),

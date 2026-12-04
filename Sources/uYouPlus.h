@@ -162,6 +162,7 @@ static NSString *const kGoogleSignInPatch = @"googleSignInPatch_enabled";
 static NSString *const kEnableDynamicIslandFix = @"enableDynamicIslandFix_enabled";
 static NSString *const kAdBlockWorkaroundLite = @"adBlockWorkaroundLite_enabled";
 static NSString *const kAdBlockWorkaround = @"adBlockWorkaround_enabled";
+static NSString *const kFeedAdEntryFilterOff = @"feedAdEntryFilterOff_enabled";
 static NSString *const kFixPlaybackIssues = @"fixPlaybackIssues_enabled";
 static NSString *const kYTPremiumLogo = @"ytPremiumLogo_enabled";
 static NSString *const kDisableAnimatedYouTubeLogo = @"disableAnimatedYouTubeLogo_enabled";

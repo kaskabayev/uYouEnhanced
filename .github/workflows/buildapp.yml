@@ -81,6 +81,16 @@ jobs:
           ref: ${{ github.event.inputs.commit_id || github.ref }}
           submodules: recursive
 
+      - name: Guard fork feed filters
+        run: |
+          cd main
+          grep -q kAdCleanKey Sources/AdBlocking.xm
+          grep -q kShortsKeepKey Sources/uYouPlus.xm
+          grep -q "%group uYouAdEntryFilter" Sources/AdBlocking.xm
+          if grep -nE 'filtered(Shorts)?Array\(' Sources/*.xm; then
+            echo "::error::upstream uncached feed filter is back (sync dropped the fork fix)"; exit 1
+          fi
+
       - name: Install Dependencies
         run: |
           brew install ldid dpkg make wget unzip jq pipx meson ninja gnu-sed autoconf automake libtool pkgconf pngquant

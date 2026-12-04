@@ -263,38 +263,6 @@ static NSArray *filteredSectionEntries(NSArray *entries) {
     return filteredEntries;
 }
 
-%hook YTArraySectionViewModel
-
-- (id)initWithEntries:(NSArray *)entries {
-    return %orig(filteredSectionEntries(entries));
-}
-
-- (id)initWithTransform:(id)transform entries:(NSArray *)entries {
-    return %orig(transform, filteredSectionEntries(entries));
-}
-
-- (void)insertEntries:(NSArray *)entries atIndex:(NSUInteger)index {
-    NSArray *filteredEntries = filteredSectionEntries(entries);
-    if (filteredEntries.count)
-        %orig(filteredEntries, index);
-}
-
-- (void)replaceEntry:(id)oldEntry withEntry:(id)newEntry {
-    if (isAdSectionEntry(newEntry)) return;
-    %orig;
-}
-%end
-
-// Inline feed ads are inserted through externally managed ad slots after the
-// section renderers have been filtered. Reject these slots before they bind a
-// YTAdVideoElementsCellController to the collection view.
-%hook YTAdElementsCellExternallyManagedSlotAdapterImpl
-
-- (BOOL)isValidSlotType:(int)type {
-    return NO;
-}
-%end
-
 %hook _ASDisplayView
 - (void)didMoveToWindow {
     %orig;
@@ -331,12 +299,56 @@ static NSArray *filteredSectionEntries(NSArray *entries) {
 %end
 %end
 
-%ctor {
-    if (IS_ENABLED(kAdBlockWorkaroundLite)) {
-        %init(uYouAdBlockingWorkaroundLite);
+// Upstream (YouTube-X) mutation-time feed filters. Separate group so they can be
+// switched off: dropping entries mid-update is the prime suspect for feed reloads.
+%group uYouAdEntryFilter
+%hook YTArraySectionViewModel
+
+- (id)initWithEntries:(NSArray *)entries {
+    return %orig(filteredSectionEntries(entries));
+}
+
+- (id)initWithTransform:(id)transform entries:(NSArray *)entries {
+    return %orig(transform, filteredSectionEntries(entries));
+}
+
+- (void)insertEntries:(NSArray *)entries atIndex:(NSUInteger)index {
+    NSArray *filteredEntries = filteredSectionEntries(entries);
+    if (filteredEntries.count != entries.count)
+        UYTDebugInfo(@"FEED insertEntries %lu -> %lu at %lu", (unsigned long)entries.count, (unsigned long)filteredEntries.count, (unsigned long)index);
+    if (filteredEntries.count)
+        %orig(filteredEntries, index);
+}
+
+- (void)replaceEntry:(id)oldEntry withEntry:(id)newEntry {
+    if (isAdSectionEntry(newEntry)) {
+        UYTDebugInfo(@"FEED replaceEntry dropped");
+        return;
     }
+    %orig;
+}
+%end
+
+// Inline feed ads are inserted through externally managed ad slots after the
+// section renderers have been filtered. Reject these slots before they bind a
+// YTAdVideoElementsCellController to the collection view.
+%hook YTAdElementsCellExternallyManagedSlotAdapterImpl
+
+- (BOOL)isValidSlotType:(int)type {
+    return NO;
+}
+%end
+%end
+
+%ctor {
+    // Full and Lite hook the same classes; never run both.
     if (IS_ENABLED(kAdBlockWorkaround)) {
         %init(uYouAdBlockingWorkaround);
+        if (!IS_ENABLED(kFeedAdEntryFilterOff)) {
+            %init(uYouAdEntryFilter);
+        }
+    } else if (IS_ENABLED(kAdBlockWorkaroundLite)) {
+        %init(uYouAdBlockingWorkaroundLite);
     }
 }
 

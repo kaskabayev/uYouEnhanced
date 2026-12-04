@@ -1405,7 +1405,7 @@ static BOOL shouldHideShorts(void) {
     return IS_ENABLED(kHideShortsInFeeds) || [[NSUserDefaults standardUserDefaults] boolForKey:@"hideShortsCells"];
 }
 
-static BOOL sectionIsShorts(id section) {
+static BOOL sectionIsShorts(id section, BOOL trimEntries) {
     if (objc_getAssociatedObject(section, kShortsKeepKey)) return NO;
 
     static Class shelfClass, itemSectionClass;
@@ -1428,20 +1428,19 @@ static BOOL sectionIsShorts(id section) {
             }
         }
     } else if ([section isKindOfClass:itemSectionClass]) {
-        NSString *d = [section description];
-        if ([d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"]) {
+        NSMutableArray *contents = ((YTIItemSectionRenderer *)section).contentsArray;
+        NSIndexSet *hit = [contents indexesOfObjectsPassingTest:^BOOL(id e, NSUInteger i, BOOL *stop) {
+            NSString *d = [e description];
+            return [d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"];
+        }];
+        if (hit.count && hit.count == contents.count) {
             shorts = YES;
-        } else {
-            NSMutableArray <YTIItemSectionSupportedRenderers *> *contentsArray = ((YTIItemSectionRenderer *)section).contentsArray;
-            hasContent = contentsArray.count > 0;
-            for (YTIItemSectionSupportedRenderers *supported in contentsArray) {
-                NSString *elDesc = [supported.elementRenderer description];
-                if ([elDesc containsString:@"shorts_shelf"] || [elDesc containsString:@"shorts_video_cell"]) {
-                    shorts = YES;
-                    break;
-                }
-            }
+        } else if (hit.count && trimEntries) {
+            // Mixed section: drop only the Shorts entries so sibling videos stay.
+            [contents removeObjectsAtIndexes:hit];
         }
+        // Displayed mixed sections are left alone: mutating them mid-update can force a reload.
+        hasContent = contents.count > 0;
     }
 
     // Never tag empty/lazy sections as clean: their content may arrive later.
@@ -1451,9 +1450,9 @@ static BOOL sectionIsShorts(id section) {
     return shorts;
 }
 
-static NSIndexSet *shortsIndexes(NSArray *array) {
+static NSIndexSet *shortsIndexes(NSArray *array, BOOL trimEntries) {
     return [array indexesOfObjectsPassingTest:^BOOL(id s, NSUInteger i, BOOL *stop) {
-        return sectionIsShorts(s);
+        return sectionIsShorts(s, trimEntries);
     }];
 }
 
@@ -1462,7 +1461,7 @@ static NSIndexSet *shortsIndexes(NSArray *array) {
     if (shouldHideShorts()) {
         NSArray *current = [self valueForKey:@"_sectionRenderers"];
         if (current && [current isKindOfClass:[NSArray class]]) {
-            NSIndexSet *remove = shortsIndexes(current);
+            NSIndexSet *remove = shortsIndexes(current, NO);
             if (remove.count) {
                 NSMutableArray *filtered = [current mutableCopy];
                 [filtered removeObjectsAtIndexes:remove];
@@ -1475,7 +1474,7 @@ static NSIndexSet *shortsIndexes(NSArray *array) {
 
 - (void)addSectionsFromArray:(NSArray <YTIItemSectionRenderer *> *)array {
     if (array.count && shouldHideShorts()) {
-        NSIndexSet *remove = shortsIndexes(array);
+        NSIndexSet *remove = shortsIndexes(array, YES);
         if (remove.count) {
             NSMutableArray *filtered = [array mutableCopy];
             [filtered removeObjectsAtIndexes:remove];
