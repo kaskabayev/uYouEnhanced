@@ -1917,7 +1917,8 @@ static void UYTReloadASDisplayHideFlags(void) {
 #pragma mark - [4] Constructor
 %ctor {
     UYTReloadASDisplayHideFlags();
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+    // queue:nil runs on the posting thread; a mainQueue observer makes background defaults writers wait on main (launch deadlock risk).
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         UYTReloadASDisplayHideFlags();
     }];
 

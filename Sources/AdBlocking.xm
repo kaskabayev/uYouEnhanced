@@ -185,7 +185,7 @@ UYTFeedFlags UYTFeedFlagsFor(id r) {
     if (!(f & UYTFeedAd) && getAdString(d)) f |= UYTFeedAd;
     if ([d containsString:@"shorts_shelf"] || [d containsString:@"shorts_video_cell"]) f |= UYTFeedShorts;
     if (f & UYTFeedAd) UYTDebugInfo(@"YTX ad renderer=%@", NSStringFromClass([r class]));
-    objc_setAssociatedObject(r, kFlagsKey, @(f), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(r, kFlagsKey, @(f), OBJC_ASSOCIATION_RETAIN);
     return f;
 }
 static BOOL isAdRenderer(YTIElementRenderer *elementRenderer, int kind) {
